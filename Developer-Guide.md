@@ -320,3 +320,96 @@ import DownloadService from '../../services/downloadService';
 await DownloadService.addDownload({ link });
 ```
 6. Write tests to validate the new code.
+
+## Example Development Workflow:4 - Fetch Completed Downloads (by @rohancl)
+Let's see how we can use the Bassa-mobile project structure ([check it out there](https://github.com/scorelab/Bassa-mobile/wiki/Developer-Guide#directory-structure)), to develop the workflow for fetching completed downloads.
+
+1. Implement the draft [Completed Downloads Container](../blob/master/app/containers/CompletedDownloads/index.js) and connect it to the `Redux` store.
+```js
+class CompletedDownloads {
+  ...
+};
+...
+export default connect(mapStateToProps)(CompletedDownloads);
+```
+
+2. Define [navigation](../blob/master/app/containers/RootNavigator.js)
+```js
+export const DownloadsTabs = createMaterialTopTabNavigator({
+      ...
+      CompletedDownloads: { screen: CompletedDownloads },
+});
+...
+const Drawer = createDrawerNavigator({
+      Downloads: { screen: DownloadsTabs },
+  },
+...
+);
+...
+const AppNavigator = createStackNavigator({
+    MainDrawer: { screen: Drawer, navigationOptions: { header: null } },
+    ...
+});
+```
+
+3. Define the downloads [reducer](https://github.com/scorelab/Bassa-mobile/blob/master/app/reducers/userReducer.js).
+```javascript
+...
+const initialState = {
+  lastDownloadTimestamp: null,
+};
+
+function downloadsReducer(state = initialState, action) {
+  switch (action.type) {
+    case downloadsActions.UPDATE_LAST_DOWNLOAD_TIMESTAMP:
+      return { ...state, lastDownloadTimestamp: Date.now() };
+    default:
+      return state;
+  }
+}
+
+export default downloadsReducer;
+```
+
+4. Define the API call as a [Service](../blob/master/app/services/downloadService.js)
+```js
+import APIBuilder from '../helpers/APIBuilder';
+...
+const getAllDownloads = () => APIBuilder.API.get('/api/downloads/1');
+...
+```
+
+5. Fetch the downloads asynchronously
+```js
+...
+async fetchDownloads() {
+    this.setState({ isRefreshing: true });
+    try {
+      const response = await DownloadService.getAllDownloads();
+      this.setState({ downloadsList: response.data, isRefreshing: false });
+    } catch (error) {
+      Alert.alert('Error', 'An error occured while fetching completed downloads');
+    }
+}
+...
+```
+
+5. Show the fetched downloads with intrinsic details such name, timeago,size etc
+```js
+const CompletedDownloadsRow = ({ item }) => {
+  return (
+    <View style={styles.rowFront}>
+      <View style={styles.rowContainer}>
+        <View style={styles.innerRowContainer}>
+          <Text style={styles.downloadText}>{item.download_name.length > 30 ? `${item.download_name.substring(0, 25)}...` : item.download_name}</Text>
+          <Text style={styles.timesAgoText}><TimeAgo time={moment.unix(item.completed_time)} /></Text>
+        </View>
+        <Text style={styles.usernameText}>By {item.user_name}</Text>
+        <Text style={styles.sizeText}>{formatBytes(Number(item.size))}</Text>
+      </View>
+    </View>
+  );
+};
+```
+
+6. Write tests to validate the new code.
